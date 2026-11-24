@@ -2,9 +2,13 @@
 const HOST = 'vehiculos-aws-iot.duckdns.org';
 const VEHICLE_ID = 1;
 
+export function buildWsUrl(vehicleId = VEHICLE_ID) {
+  return `wss://${HOST}/ws/vehiculos/${vehicleId}`;
+}
+
 export const CONFIG = Object.freeze({
   API_BASE_URL: `https://${HOST}`,
-  WSS_URL: `wss://${HOST}/ws/vehiculos/${VEHICLE_ID}`,
+  WSS_URL: buildWsUrl(VEHICLE_ID),
   VEHICLE_ID,
   HEALTH_PATH: '/status',        // operación de salud existente (GET)
   DB_HEALTH_PATH: '/salud/db',   // diagnóstico de BD expuesto por el backend (ver README)

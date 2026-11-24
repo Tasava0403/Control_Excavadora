@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Excavadora">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Control · Excavadora IoT</title>
+  <title>Acceso · Excavadora IoT</title>
   <link rel="icon" href="./assets/images/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="./assets/images/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="./assets/images/favicon-180.png">
@@ -22,21 +22,62 @@
   <header class="app__header">
     <div class="brand">
       <img src="./assets/images/favicon.svg" alt="" width="28" height="28">
-      <h1 id="vehiculo-nombre" class="h6 mb-0">Cargando vehículo…</h1>
+      <h1 id="vehiculo-nombre" class="h6 mb-0">Plataforma Excavadora IoT</h1>
       <button type="button" id="btn-fs" class="fs-btn" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
     </div>
+
+    <div id="user-session-bar" class="session-bar" hidden>
+      <div class="small">
+        <span id="session-rol-badge" class="badge text-bg-info me-1"></span>
+        <strong id="session-user-name"></strong>
+      </div>
+
+      <!-- NUEVO: contador de sesión de invitado -->
+      <span id="invitado-timer" class="badge text-bg-warning" role="timer" hidden>
+        <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
+        <span id="invitado-timer-valor">00:00</span>
+      </span>
+
+      <button type="button" id="btn-global-logout" class="btn btn-outline-secondary btn-sm py-1 px-2">
+        <i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i> Salir
+      </button>
+    </div>
+
     <ul class="status-list" aria-label="Estado de las conexiones">
       <li id="st-ws" class="status"><i class="bi" aria-hidden="true"></i><span class="status__label">WebSocket WSS</span><strong class="status__value"></strong></li>
       <li id="st-aws" class="status"><i class="bi" aria-hidden="true"></i><span class="status__label">Servidor AWS · API de 21 servicios</span><strong class="status__value"></strong></li>
       <li id="st-rds" class="status"><i class="bi" aria-hidden="true"></i><span class="status__label">Amazon RDS</span><strong class="status__value"></strong></li>
     </ul>
-    <nav class="vistas" aria-label="Vistas">
+
+    <nav id="nav-vistas" class="vistas" aria-label="Vistas" hidden>
       <a class="vista-link" href="#control" data-vista="control"><i class="bi bi-joystick" aria-hidden="true"></i> Control</a>
       <a class="vista-link" href="#monitoreo" data-vista="monitoreo"><i class="bi bi-activity" aria-hidden="true"></i> Monitoreo</a>
+      <a class="vista-link" href="#administracion" data-vista="administracion" id="link-vista-config"><i class="bi bi-sliders" aria-hidden="true"></i> <span id="label-vista-config">Configuración</span></a>
     </nav>
   </header>
 
-  <main id="vista-control" aria-label="Control">
+  <!-- PANTALLA DE LOGIN OBLIGATORIO -->
+  <main id="vista-login" class="login-gate" aria-label="Iniciar sesión">
+    <div class="card bg-body-tertiary border-secondary mx-auto w-100" style="max-width: 440px;">
+      <div class="card-body p-4">
+        <h2 class="h5 mb-1"><i class="bi bi-shield-lock me-1 text-info"></i> Iniciar sesión</h2>
+        <p class="small text-secondary mb-3">Ingresa tus credenciales para acceder a la plataforma según tu rol.</p>
+        <form id="form-login-gate" class="d-grid gap-3">
+          <div>
+            <label for="gate-email" class="form-label form-label-sm">Correo electrónico</label>
+            <input id="gate-email" type="email" class="form-control" required autocomplete="username" placeholder="usuario@vehiculoiot.local">
+          </div>
+          <div>
+            <label for="gate-pass" class="form-label form-label-sm">Contraseña</label>
+            <input id="gate-pass" type="password" class="form-control" required autocomplete="current-password" placeholder="••••••••">
+          </div>
+          <button type="submit" class="cmd cmd--entrar w-100 mt-1">Entrar</button>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <main id="vista-control" aria-label="Control" hidden>
     <section class="pad pad--v" aria-labelledby="t-v">
       <h2 id="t-v" class="pad__title">Vehículo</h2>
       <div id="joy-v" class="joystick" role="application" tabindex="0" aria-label="Joystick del vehículo: flechas para avanzar, retroceder y girar"></div>
@@ -87,6 +128,12 @@
       <p id="hist-aviso" class="mon-msg mon-msg--warn" hidden></p>
       <p id="hist-zona" class="mon-nota"></p>
     </section>
+  </main>
+
+  <main id="vista-administracion" aria-labelledby="t-admin" hidden>
+    <h2 id="t-admin" class="visually-hidden">Configuración y Administración</h2>
+    <div id="admin-subtabs" class="subtabs mb-2"></div>
+    <div id="admin-contenido"></div>
   </main>
 
   <footer class="credits">Desarrollado por Octavio Salas Nava · 2026</footer>

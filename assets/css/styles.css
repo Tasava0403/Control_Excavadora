@@ -738,3 +738,100 @@ body {
     grid-template-columns: minmax(240px, .8fr) minmax(0, 1.2fr);
   }
 }
+
+.vistas {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#vista-administracion {
+  display: grid;
+  grid-template-areas: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .6rem;
+  align-content: start;
+  align-items: start;
+  overflow-y: auto;
+  max-height: calc(100dvh - 135px);
+  padding-bottom: .75rem;
+}
+
+#vista-administracion .card {
+  background: rgba(21, 17, 34, 0.88) !important;
+  border-color: var(--line) !important;
+  border-radius: 1rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+#vista-administracion .cmd--entrar {
+  min-height: 38px;
+  font-size: .85rem;
+  font-weight: 600;
+  letter-spacing: .03em;
+  padding: .35rem .75rem;
+}
+
+#vista-administracion .cmd--entrar:hover,
+#vista-administracion .cmd--entrar:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 15px var(--accent-glow);
+}
+
+.session-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem .65rem;
+  border-radius: .7rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.login-gate {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 0;
+}
+
+.login-gate[hidden],
+.session-bar[hidden],
+.vistas[hidden] {
+  display: none !important;
+}
+
+.subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.subtab-btn {
+  min-height: 38px;
+  padding: .35rem .75rem;
+  border-radius: .65rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 600;
+  transition: all .2s ease;
+}
+
+.subtab-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.subtab-btn.is-active {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+#vista-administracion .cmd--entrar {
+  min-height: 44px;
+  font-size: .95rem;
+  font-weight: 600;
+}

@@ -4,13 +4,15 @@ import { vehicleApi } from '../services/vehicleApi.js';
 import { mensajeUsuario } from '../utils/errors.js';
 
 const INACTIVA = { estado: 'inactiva', idDemo: null, total: 0, progreso: 0 };
+const idVehiculo = (explicitId) => explicitId ?? store.get().vehiculo?.id_vehiculo ?? CONFIG.VEHICLE_ID;
 
 export class DemoController {
   #guard = null;
 
-  async cargar() {
+  async cargar(explicitId) {
+    const id = idVehiculo(explicitId);
     try {
-      const lista = await vehicleApi.listarDemos(CONFIG.VEHICLE_ID);
+      const lista = await vehicleApi.listarDemos(id);
       const demos = (Array.isArray(lista) ? lista : [])
         .filter((d) => Number.isInteger(d?.id_demo) && d.activo !== 0 && d.activo !== false)
         .map((d) => ({ id_demo: d.id_demo, nombre: String(d.nombre ?? `DEMO ${d.id_demo}`) }));
@@ -22,10 +24,11 @@ export class DemoController {
   }
 
   async iniciar(idDemo) {
-    if (store.get().demo.estado !== 'inactiva') return; // evita doble inicio
+    if (store.get().demo.estado !== 'inactiva') return;
+    const id = idVehiculo();
     store.set({ demo: { ...INACTIVA, estado: 'iniciando', idDemo } });
     try {
-      const r = await vehicleApi.iniciarDemo(CONFIG.VEHICLE_ID, idDemo);
+      const r = await vehicleApi.iniciarDemo(id, idDemo);
       const movs = Array.isArray(r?.movimientos) ? r.movimientos : [];
       const ms = movs.reduce((t, m) => t + (+m.duracion_ms || 0) + (+m.pausa_ms || 0), 0);
       store.set({ demo: { estado: 'ejecutando', idDemo, total: r?.total_movimientos ?? movs.length, progreso: 0 } });
@@ -37,11 +40,12 @@ export class DemoController {
 
   async cancelar() {
     if (store.get().demo.estado === 'inactiva') return;
+    const id = idVehiculo();
     store.set({ demo: { ...store.get().demo, estado: 'cancelando' } });
     this.#armarGuarda(6000);
-    try { await vehicleApi.cancelarDemo(CONFIG.VEHICLE_ID); }
+    try { await vehicleApi.cancelarDemo(id); }
     catch (e) {
-      if (e.kind === 'http' && e.status === 404) return this.#fin(); // no había DEMO activa
+      if (e.kind === 'http' && e.status === 404) return this.#fin();
       notificar(mensajeUsuario(e), 'error'); throw e;
     }
   }
@@ -59,7 +63,6 @@ export class DemoController {
     if (tipo === 'ERROR_DEMO') { this.#fin(); notificar('El servidor reportó un error en la DEMO.', 'error'); }
   }
 
-  // Salvaguarda: si el evento final nunca llega (p. ej. WSS caído), la UI no queda bloqueada.
   #armarGuarda(ms) { clearTimeout(this.#guard); this.#guard = setTimeout(() => this.#fin(), ms); }
   #fin() { clearTimeout(this.#guard); store.set({ demo: { ...INACTIVA } }); }
 }

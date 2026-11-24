@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js';
+import { buildWsUrl, CONFIG } from '../config.js';
 import { VehicleSocket } from './wsClient.js';
 
 // UNA sola conexión WSS compartida por CONTROL y MONITOREO.
@@ -6,20 +6,45 @@ import { VehicleSocket } from './wsClient.js';
 // canal del vehículo (la URL ya lo identifica).
 const subs = new Set();
 let socket = null;
+let currentVehicleId = CONFIG.VEHICLE_ID;
+
 const emit = (e) => subs.forEach((fn) => { try { fn(e); } catch (err) { console.error(err); } });
 
+function createSocket(vehicleId) {
+  return new VehicleSocket(buildWsUrl(vehicleId), {
+    backoff: CONFIG.WS_BACKOFF,
+    onStatus: (estado) => emit({ tipo: 'status', estado, id_vehiculo: vehicleId }),
+    onMessage: (m) => {
+      if (
+        m.tipo === 'json' &&
+        m.data?.id_vehiculo !== undefined &&
+        Number(m.data.id_vehiculo) !== Number(currentVehicleId)
+      ) {
+        return;
+      }
+      emit({ ...m, id_vehiculo: currentVehicleId });
+    },
+  });
+}
+
 export const wsHub = {
-  subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
-  start() {
+  getVehicleId() {
+    return currentVehicleId;
+  },
+  subscribe(fn) {
+    subs.add(fn);
+    return () => subs.delete(fn);
+  },
+  start(vehicleId = CONFIG.VEHICLE_ID) {
+    currentVehicleId = vehicleId;
     if (socket) return;
-    socket = new VehicleSocket(CONFIG.WSS_URL, {
-      backoff: CONFIG.WS_BACKOFF,
-      onStatus: (estado) => emit({ tipo: 'status', estado }),
-      onMessage: (m) => {
-        if (m.tipo === 'json' && m.data?.id_vehiculo !== undefined && m.data.id_vehiculo !== CONFIG.VEHICLE_ID) return;
-        emit(m);
-      },
-    });
+    socket = createSocket(currentVehicleId);
+    socket.connect();
+  },
+  setVehicleId(vehicleId) {
+    if (!vehicleId || Number(vehicleId) === Number(currentVehicleId)) return;
+    currentVehicleId = Number(vehicleId);
+    socket = createSocket(currentVehicleId);
     socket.connect();
   },
 };
