@@ -22,6 +22,25 @@ let sesionUsuario = null;
 let activeVehicleId = CONFIG.VEHICLE_ID;
 let reservaInvitadaActiva = false;
 
+const navCtl = initNav({
+  isAuthenticated: () => Boolean(sesionUsuario),
+  canControl: puedeUsarControl,
+  canMonitor: () => Boolean(sesionUsuario) && sesionUsuario.rol !== 'INVITADO',
+  onEnter: (v) => {
+    sincronizarPermisosControl();
+    if (v === 'monitoreo' && sesionUsuario?.rol !== 'INVITADO') {
+      monitorCtl.activar();
+      adminCtl.desactivar();
+    } else if (v === 'administracion') {
+      monitorCtl.desactivar();
+      adminCtl.activar();
+    } else {
+      monitorCtl.desactivar();
+      adminCtl.desactivar();
+    }
+  },
+});
+
 export function puedeUsarControl() {
   if (!sesionUsuario) return false;
   if (sesionUsuario.rol === 'INVITADO') return reservaInvitadaActiva;
@@ -169,24 +188,6 @@ const adminCtl = initAdminView({
   },
 });
 
-const navCtl = initNav({
-  isAuthenticated: () => Boolean(sesionUsuario),
-  canControl: puedeUsarControl,
-  onEnter: (v) => {
-    sincronizarPermisosControl();
-    if (v === 'monitoreo') {
-      monitorCtl.activar();
-      adminCtl.desactivar();
-    } else if (v === 'administracion') {
-      monitorCtl.desactivar();
-      adminCtl.activar();
-    } else {
-      monitorCtl.desactivar();
-      adminCtl.desactivar();
-    }
-  },
-});
-
 function actualizarBarraSesion() {
   const bar = document.getElementById('user-session-bar');
   const rolBadge = document.getElementById('session-rol-badge');
@@ -250,6 +251,28 @@ document.getElementById('form-login-gate')?.addEventListener('submit', async (e)
     await iniciarEntornoAutenticado(ses);
   } catch (err) {
     notificar(`No se pudo iniciar sesión. ${mensajeUsuario(err)}`, 'error');
+  }
+});
+
+document.getElementById('btn-login-invitado')?.addEventListener('click', async () => {
+  limpiarFormularioLogin();
+  try {
+    let ses = null;
+    if (typeof adminApi.loginInvitado === 'function') {
+      ses = await adminApi.loginInvitado();
+    } else {
+      ses = {
+        id_usuario: 0,
+        nombre: 'Invitado',
+        rol: 'INVITADO',
+        access_token: null,
+      };
+    }
+
+    notificar(`Bienvenido, ${ses.nombre || 'Invitado'} (INVITADO)`, 'ok');
+    await iniciarEntornoAutenticado(ses);
+  } catch (err) {
+    notificar(`No se pudo entrar como invitado. ${mensajeUsuario(err)}`, 'error');
   }
 });
 

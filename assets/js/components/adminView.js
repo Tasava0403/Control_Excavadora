@@ -751,72 +751,70 @@ export function initAdminView({
   let reservando = false;
 
   document.getElementById('btn-inv-res')?.addEventListener('click', async (ev) => {
-    if (reservando) return;
-    const btn = ev.currentTarget;
-    const idVehiculo = Number(document.getElementById('inv-veh')?.value);
-    const idUsuario = Number(sesion?.id_usuario ?? sesion?.id);
-    const MAX_SEGUNDOS_INVITADO = 300; // 5 minutos
-    const rawSeg = Number(document.getElementById('inv-seg')?.value || MAX_SEGUNDOS_INVITADO);
-    const duracionSeg = Math.max(30, Math.min(MAX_SEGUNDOS_INVITADO, rawSeg));
+      if (reservando) return;
+      const btn = ev.currentTarget;
+      const idVehiculo = Number(document.getElementById('inv-veh')?.value);
+      const rawSeg = Number(document.getElementById('inv-seg')?.value || 300);
+      const duracionSeg = Math.max(30, Math.min(300, rawSeg));
+      const rawUserId = Number(sesion?.id_usuario ?? sesion?.id ?? 0);
 
-    if (!idVehiculo || !idUsuario) {
-      notificar('Faltan datos de sesión o vehículo para reservar.', 'error');
-      return;
-    }
+      if (!Number.isInteger(idVehiculo) || idVehiculo <= 0) {
+        notificar('Selecciona un vehículo válido en exhibición para reservar.', 'error');
+        return;
+      }
 
-    reservando = true;
-    btn.disabled = true;
+      reservando = true;
+      btn.disabled = true;
 
-    try {
-      const ses = await adminApi.crearSesionInvitado({
-        id_vehiculo: idVehiculo,
-        id_usuario: idUsuario,
-        duracion_seg: duracionSeg,
-      });
+      try {
+        const payload = {
+          id_vehiculo: idVehiculo,
+          duracion_seg: duracionSeg,
+        };
+        if (Number.isInteger(rawUserId) && rawUserId > 0) {
+          payload.id_usuario = rawUserId;
+        }
 
-      await onSeleccionarVehiculo?.(idVehiculo);
-      await onSetReservaInvitada?.(true);
-      notificar(`Sesión iniciada por ${duracionSeg}s`, 'ok');
+        const ses = await adminApi.crearSesionInvitado(payload);
 
-      detenerTimerInvitado();
-      const finMs = Date.now() + duracionSeg * 1000;
+        await onSeleccionarVehiculo?.(idVehiculo);
+        await onSetReservaInvitada?.(true);
+        notificar(`Sesión iniciada por ${duracionSeg}s`, 'ok');
 
-      const tick = async () => {
-        const rest = Math.max(0, Math.ceil((finMs - Date.now()) / 1000));
-
-        // Se busca el elemento en cada tick por si la vista se volvió a renderizar
+        detenerTimerInvitado();
+        let rest = duracionSeg;
         const box = document.getElementById('inv-status');
-        if (box) {
-          box.innerHTML = `Sesión activa · Token: <code>${esc(ses?.token_sesion || 'ACTIVA')}</code> · Tiempo restante: <strong>${formatearTiempo(rest)}</strong>`;
-        }
-        mostrarContadorGlobal(rest);
 
-        if (rest <= 0) {
-          detenerTimerInvitado();
-          if (ses?.token_sesion) {
-            try { await adminApi.cerrarSesionInvitado(ses.token_sesion, 'EXPIRADA'); } catch {}
+        const renderContador = () => {
+          if (!box) return;
+          box.innerHTML = `Sesión activa · Token: <code>${esc(ses?.token_sesion || 'ACTIVA')}</code> · Tiempo restante: <strong>${rest}s</strong>`;
+        };
+        renderContador();
+
+        invitadoTimer = setInterval(async () => {
+          rest -= 1;
+          renderContador();
+          if (rest <= 0) {
+            detenerTimerInvitado();
+            if (ses?.token_sesion) {
+              try { await adminApi.cerrarSesionInvitado(ses.token_sesion, 'EXPIRADA'); } catch {}
+            }
+            await onSetReservaInvitada?.(false);
+            if (box) box.textContent = 'Sesión expirada.';
+            notificar('Tu sesión temporal ha expirado', 'warn');
+            btn.disabled = false;
+            reservando = false;
           }
-          await onSetReservaInvitada?.(false);
-          const boxFin = document.getElementById('inv-status');
-          if (boxFin) boxFin.textContent = 'Sesión expirada.';
-          notificar('Tu sesión temporal ha expirado', 'warn');
-          const btnActual = document.getElementById('btn-inv-res');
-          if (btnActual) btnActual.disabled = false;
-          reservando = false;
-        }
-      };
-
-      tick();
-      invitadoTimer = setInterval(tick, 1000);
-    } catch (err) {
-      reservando = false;
-      btn.disabled = false;
-      const extra = err?.status === 409
-        ? 'La unidad ya tiene una sesión activa o no está en EXHIBICION.'
-        : mensajeUsuario(err);
-      notificar(`No se pudo reservar la prueba. ${extra}`, 'error');
-    }
-  });
+        }, 1000);
+      } catch (err) {
+        reservando = false;
+        btn.disabled = false;
+        const extra = err?.status === 409
+          ? 'La unidad ya tiene una sesión activa o no está en EXHIBICION.'
+          : mensajeUsuario(err);
+        notificar(`No se pudo reservar la prueba. ${extra}`, 'error');
+      }
+    });
 }
 
   async function renderCurrent() {

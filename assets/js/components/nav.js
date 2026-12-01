@@ -1,6 +1,6 @@
 import { $, $$ } from '../utils/dom.js';
 
-export function initNav({ onEnter, isAuthenticated, canControl }) {
+export function initNav({ onEnter, isAuthenticated, canControl, canMonitor }) {
   const vistas = {
     control: $('#vista-control'),
     monitoreo: $('#vista-monitoreo'),
@@ -9,6 +9,7 @@ export function initNav({ onEnter, isAuthenticated, canControl }) {
   const loginView = $('#vista-login');
   const navBar = $('#nav-vistas');
   const links = $$('[data-vista]');
+  const linkMonitoreo = document.querySelector('[data-vista="monitoreo"]');
   let actual = null;
 
   const resolverVista = () => {
@@ -33,7 +34,20 @@ export function initNav({ onEnter, isAuthenticated, canControl }) {
     if (loginView) loginView.hidden = true;
     if (navBar) navBar.hidden = false;
 
+    // Evaluar en cada refresco/navegación según la sesión actual
+    const permitirMonitoreo = canMonitor ? Boolean(canMonitor()) : true;
+    if (linkMonitoreo) {
+      linkMonitoreo.hidden = !permitirMonitoreo;
+    }
+
     let v = resolverVista();
+    if (v === 'monitoreo' && !permitirMonitoreo) {
+      v = canControl && canControl() ? 'control' : 'administracion';
+      if (location.hash !== `#${v}`) {
+        location.hash = `#${v}`;
+      }
+    }
+
     if (v === 'control' && canControl && !canControl()) {
       v = 'administracion';
       if (location.hash !== '#administracion') {
