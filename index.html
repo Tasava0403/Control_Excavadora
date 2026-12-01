@@ -84,6 +84,34 @@
       <p id="dir-v" class="pad__dir">Neutro</p>
     </section>
 
+    <div class="gestos-bar w-100">
+      <button type="button" id="btn-gestos-toggle" class="btn btn-outline-info btn-sm" aria-expanded="false" aria-controls="gestos-panel">
+        <i class="bi bi-hand-index-thumb me-1" aria-hidden="true"></i> Control por gestos (Cámara)
+      </button>
+    </div>
+
+    <section id="gestos-panel" class="gestos-panel" aria-label="Control por gestos a pantalla completa" hidden>
+      <div class="gestos-stage">
+        <video id="gestos-video" class="gestos-video" playsinline muted></video>
+        <canvas id="gestos-canvas" class="gestos-canvas"></canvas>
+        <div class="gestos-hud">
+          <span id="g-comando-texto" class="gestos-comando-badge">Sin gesto</span>
+        </div>
+      </div>
+
+      <div class="gestos-controls">
+        <button type="button" id="btn-gestos-calibrar" class="btn btn-outline-light btn-sm">
+          <i class="bi bi-crosshair me-1"></i> Calibrar centro
+        </button>
+        <button type="button" id="btn-gestos-stop" class="btn btn-danger btn-sm">
+          <i class="bi bi-stop-circle-fill me-1"></i> DETENER
+        </button>
+        <button type="button" id="btn-gestos-cerrar" class="btn btn-secondary btn-sm ms-auto">
+          <i class="bi bi-x-lg me-1"></i> Cerrar
+        </button>
+      </div>
+    </section>
+
     <section class="pad pad--a" aria-labelledby="t-a">
       <h2 id="t-a" class="pad__title">Brazo y pala</h2>
       <div id="joy-a" class="joystick" role="application" tabindex="0" aria-label="Joystick del brazo y la pala: flechas para subir, bajar y girar la pala"></div>

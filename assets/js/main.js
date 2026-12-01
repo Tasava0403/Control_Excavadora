@@ -16,6 +16,7 @@ import { initAdminView } from './components/adminView.js';
 import { MonitorController } from './monitor/monitorController.js';
 import { mensajeUsuario } from './utils/errors.js';
 import { $, $$ } from './utils/dom.js';
+import { initGesturePanel } from './components/gesturePanel.js';
 
 let sesionUsuario = null;
 let activeVehicleId = CONFIG.VEHICLE_ID;
@@ -30,6 +31,13 @@ export function puedeUsarControl() {
 export function getActiveVehicleId() {
   return activeVehicleId;
 }
+
+const gesturePanel = initGesturePanel({
+  getVehicleId: () => activeVehicleId,
+  canSendReal: () => Boolean(sesionUsuario) && puedeUsarControl(),
+});
+
+wsHub.subscribe((e) => gesturePanel.onWsEvent(e));
 
 function limpiarFormularioLogin() {
   const form = document.getElementById('form-login-gate');
