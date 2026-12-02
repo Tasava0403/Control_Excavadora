@@ -167,8 +167,8 @@ export class GestureEngine {
     if (!infoIzq.valido) return null;
     if (infoIzq.dirIndice === 'ARRIBA') return 'AVANZAR';
     if (infoIzq.dirIndice === 'ABAJO') return 'RETROCEDER';
-    if (infoIzq.dirIndice === 'IZQUIERDA') return 'GIRAR_IZQUIERDA';
-    if (infoIzq.dirIndice === 'DERECHA') return 'GIRAR_DERECHA';
+    if (infoIzq.dirIndice === 'IZQUIERDA') return 'GIRAR_I_PALA';
+    if (infoIzq.dirIndice === 'DERECHA') return 'GIRAR_D_PALA';
     return null;
   }
 
@@ -177,8 +177,8 @@ export class GestureEngine {
     if (infoDer.esPinza) return 'CONTROL_SONIDO';
     if (infoDer.dirIndice === 'ARRIBA') return 'SUBIR_BRAZO';
     if (infoDer.dirIndice === 'ABAJO') return 'BAJAR_BRAZO';
-    if (infoDer.dirIndice === 'IZQUIERDA') return 'GIRAR_I_PALA';
-    if (infoDer.dirIndice === 'DERECHA') return 'GIRAR_D_PALA';
+    if (infoDer.dirIndice === 'IZQUIERDA') return 'GIRAR_IZQUIERDA';
+    if (infoDer.dirIndice === 'DERECHA') return 'GIRAR_DERECHA';
     return null;
   }
 
