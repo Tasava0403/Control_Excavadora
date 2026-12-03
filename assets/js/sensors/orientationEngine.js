@@ -5,9 +5,6 @@ export function normalizarAngulo360(deg) {
   return ((deg % 360) + 360) % 360;
 }
 
-/**
- * Diferencia circular con signo en [-180, 180], evitando el salto 359° <-> 0°.
- */
 export function diferenciaCircularDeg(actual, referencia) {
   if (
     typeof actual !== 'number' || Number.isNaN(actual) ||
@@ -35,9 +32,6 @@ export class OrientationEngine {
   constructor(cfg = GYRO_CONFIG) {
     this.cfg = cfg;
     this.neutral = null;
-    this.estadoBeta = 'NEUTRO';
-    this.estadoGamma = 'NEUTRO';
-    this.estadoAlpha = 'NEUTRO';
   }
 
   calibrar({ alpha = 0, beta = 0, gamma = 0 }) {
@@ -46,35 +40,49 @@ export class OrientationEngine {
       beta: Number(beta ?? 0),
       gamma: Number(gamma ?? 0),
     };
-    this.resetEjes();
     return this.neutral;
-  }
-
-  resetEjes() {
-    this.estadoBeta = 'NEUTRO';
-    this.estadoGamma = 'NEUTRO';
-    this.estadoAlpha = 'NEUTRO';
   }
 
   limpiarCalibracion() {
     this.neutral = null;
-    this.resetEjes();
-  }
-
-  _evaluarEje(delta, previo, zonaMuerta, posCmd, negCmd) {
-    const hist = this.cfg.HISTERESIS_DEG;
-    const uPos = previo === posCmd ? Math.max(1, zonaMuerta - hist) : zonaMuerta + hist;
-    const uNeg = previo === negCmd ? Math.max(1, zonaMuerta - hist) : zonaMuerta + hist;
-
-    if (delta >= uPos) return posCmd;
-    if (delta <= -uNeg) return negCmd;
-    if (Math.abs(delta) < Math.max(1, zonaMuerta - hist)) return 'NEUTRO';
-    return previo;
   }
 
   /**
-   * Calcula deltas relativos al estado neutral y determina comando único o conflicto.
+   * Clasifica un ángulo relativo en [-90, 90] según rangos y bandas DETENER:
+   * - [-8, +8] => DETENER
+   * - (-40, -8) => neg45 (ej. AVANZAR / GIRAR_IZQUIERDA)
+   * - [-50, -40] => DETENER
+   * - [-90, -50) => neg90 (ej. BAJAR_BRAZO / GIRAR_I_PALA)
+   * - (+8, +40) => pos45 (ej. RETROCEDER / GIRAR_DERECHA)
+   * - [+40, +50] => DETENER
+   * - (+50, +90] => pos90 (ej. SUBIR_BRAZO / GIRAR_D_PALA)
    */
+  _clasificarAngulo(angulo, cmdNeg45, cmdPos45, cmdNeg90, cmdPos90) {
+    const cero = this.cfg.NEUTRO_CERO_DEG;
+    const min45 = this.cfg.TRANSICION_45_MIN_DEG;
+    const max45 = this.cfg.TRANSICION_45_MAX_DEG;
+    const lim90 = this.cfg.LIMITE_EXTREMO_DEG;
+
+    const absA = Math.abs(angulo);
+
+    // Zona central alrededor de 0°
+    if (absA <= cero) return 'DETENER';
+
+    // Banda de transición alrededor de ±45°
+    if (absA >= min45 && absA <= max45) return 'DETENER';
+
+    // Fuera de rango [-90°, +90°] => precaución DETENER
+    if (absA > lim90) return 'DETENER';
+
+    if (angulo < 0) {
+      if (absA < min45) return cmdNeg45;
+      return cmdNeg90;
+    } else {
+      if (absA < min45) return cmdPos45;
+      return cmdPos90;
+    }
+  }
+
   evaluar({ alpha, beta, gamma, screenAngle = 0 }) {
     if (!this.neutral) {
       return {
@@ -95,44 +103,36 @@ export class OrientationEngine {
         comando: null,
         conflicto: false,
         deltas: { alpha: 0, beta: 0, gamma: 0 },
-        motivo: 'Datos de orientación incompletos',
+        motivo: 'Datos incompletos',
       };
     }
 
-    const gammaAjustado = ajustarPorOrientacionPantalla(screenAngle, gamma);
-    const betaAjustado = ajustarPorOrientacionPantalla(screenAngle, beta);
+    const betaAj = ajustarPorOrientacionPantalla(screenAngle, beta);
+    const gammaAj = ajustarPorOrientacionPantalla(screenAngle, gamma);
 
+    const dBeta = betaAj - this.neutral.beta;
+    const dGamma = gammaAj - this.neutral.gamma;
     const dAlpha = diferenciaCircularDeg(alpha ?? this.neutral.alpha, this.neutral.alpha);
-    const dBeta = betaAjustado - this.neutral.beta;
-    const dGamma = gammaAjustado - this.neutral.gamma;
 
-    this.estadoBeta = this._evaluarEje(
+    // Beta: 0 a -45 AVANZAR, 0 a +45 RETROCEDER, -45 a -90 BAJAR_BRAZO, +45 a +90 SUBIR_BRAZO
+    const cmdBeta = this._clasificarAngulo(
       dBeta,
-      this.estadoBeta,
-      this.cfg.ZONA_MUERTA_CABINA_DEG,
       'AVANZAR',
-      'RETROCEDER'
+      'RETROCEDER',
+      'BAJAR_BRAZO',
+      'SUBIR_BRAZO'
     );
 
-    this.estadoGamma = this._evaluarEje(
+    // Gamma: 0 a -45 GIRAR_IZQUIERDA, 0 a +45 GIRAR_DERECHA, -45 a -90 GIRAR_I_PALA, +45 a +90 GIRAR_D_PALA
+    const cmdGamma = this._clasificarAngulo(
       dGamma,
-      this.estadoGamma,
-      this.cfg.ZONA_MUERTA_ORUGAS_DEG,
+      'GIRAR_IZQUIERDA',
       'GIRAR_DERECHA',
-      'GIRAR_IZQUIERDA'
+      'GIRAR_I_PALA',
+      'GIRAR_D_PALA'
     );
 
-    this.estadoAlpha = this._evaluarEje(
-      dAlpha,
-      this.estadoAlpha,
-      this.cfg.ZONA_MUERTA_CABINA_DEG,
-      'GIRAR_D_PALA',
-      'GIRAR_I_PALA'
-    );
-
-    const activos = [this.estadoBeta, this.estadoGamma, this.estadoAlpha].filter(
-      (c) => c && c !== 'NEUTRO'
-    );
+    const activos = [cmdBeta, cmdGamma].filter((c) => c && c !== 'DETENER');
 
     if (activos.length > 1) {
       return {
@@ -140,7 +140,7 @@ export class OrientationEngine {
         comando: 'DETENER',
         conflicto: true,
         deltas: { alpha: dAlpha, beta: dBeta, gamma: dGamma },
-        motivo: `Conflicto de ejes (${activos.join(' + ')}) => STOP`,
+        motivo: `Conflicto de ejes (${activos.join(' + ')}) => DETENER`,
       };
     }
 
@@ -150,7 +150,7 @@ export class OrientationEngine {
       comando,
       conflicto: false,
       deltas: { alpha: dAlpha, beta: dBeta, gamma: dGamma },
-      motivo: comando === 'DETENER' ? 'Posición neutral => STOP' : `Eje activo: ${comando}`,
+      motivo: comando === 'DETENER' ? 'Zona DETENER (11)' : `Comando ${comando}`,
     };
   }
 }

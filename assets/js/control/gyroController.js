@@ -24,6 +24,8 @@ export class GyroController {
     this.estadoActual = null;
     this.ultimoComandoEnviado = null;
     this.enviando = false;
+    this.retornoStopTimer = null;
+    this.RETORNO_STOP_MS = 2000;
 
     this.candidatoPendiente = null;
     this.candidatoDesdeMs = 0;
@@ -69,6 +71,13 @@ export class GyroController {
     this.onStateChange?.(this.estadoUI);
   }
 
+  _limpiarRetornoStop() {
+  if (this.retornoStopTimer) {
+    clearTimeout(this.retornoStopTimer);
+    this.retornoStopTimer = null;
+  }
+}
+
   async toggleSensores() {
     if (this.sensoresActivos) {
       await this.stopSensores();
@@ -95,6 +104,7 @@ export class GyroController {
   async stopSensores() {
     this.setHabilitadoMantenido(false);
     this.sensorManager.stop();
+    this._limpiarRetornoStop();
     this.sensoresActivos = false;
     this.shakeEngine.reset();
     await this.disarmAndStop('Sensores apagados');
@@ -169,6 +179,7 @@ export class GyroController {
 
   async disarmAndStop(motivo = 'STOP') {
     this.armado = false;
+    this._limpiarRetornoStop();
     this.candidatoPendiente = null;
     this._emit({ armado: false });
     await this._transicionarA('DETENER', motivo);
@@ -176,13 +187,23 @@ export class GyroController {
 
   async triggerMecanismo(nombreComando) {
     if (!nombreComando || !this.canSendReal()) return;
-    // Permite activar botones puntuales sin repetir si ya es el último enviado
-    if (this.ultimoComandoEnviado === nombreComando && this.estadoActual === nombreComando) {
-      return;
+    this._limpiarRetornoStop();
+
+    // Permite enviar el comando del mecanismo si no está ya activo y enviado
+    if (this.estadoActual !== nombreComando || this.ultimoComandoEnviado !== nombreComando) {
+      this.estadoActual = nombreComando;
+      this._emit({ comando: nombreComando });
+      await this._postComando(nombreComando);
     }
-    this.estadoActual = nombreComando;
-    this._emit({ comando: nombreComando });
-    await this._postComando(nombreComando);
+
+    // Programa el regreso automático a DETENER (código 11) tras unos segundos
+    this.retornoStopTimer = setTimeout(async () => {
+      this.retornoStopTimer = null;
+      if (!this.canSendReal()) return;
+      // Fuerza transición a DETENER (11) aunque el estado previo haya sido el mecanismo
+      this.ultimoComandoEnviado = null;
+      await this._transicionarA('DETENER');
+    }, this.RETORNO_STOP_MS);
   }
 
   _procesarLectura(lectura, nowMs) {
@@ -289,5 +310,6 @@ export class GyroController {
   destroy() {
     document.removeEventListener('visibilitychange', this._onVisibility);
     this.sensorManager.stop();
+    this._limpiarRetornoStop();
   }
 }
