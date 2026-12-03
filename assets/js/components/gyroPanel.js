@@ -6,7 +6,6 @@ export function initGyroPanel({ getVehicleId, canSendReal } = {}) {
   const panel = $('#giro-panel');
   const btnSensores = $('#btn-giro-sensores');
   const btnCalibrar = $('#btn-giro-calibrar');
-  const btnMantener = $('#btn-giro-mantener');
   const btnStop = $('#btn-giro-stop');
   const btnCerrar = $('#btn-giro-cerrar');
   const phoneBox = $('#giro-phone-model');
@@ -77,19 +76,7 @@ export function initGyroPanel({ getVehicleId, canSendReal } = {}) {
   btnCerrar?.addEventListener('click', cerrarPanel);
   btnSensores?.addEventListener('click', () => controller.toggleSensores());
   btnCalibrar?.addEventListener('click', () => controller.calibrar());
-  btnStop?.addEventListener('click', () => {
-    controller.setHabilitadoMantenido(false);
-    controller.disarmAndStop('Botón DETENER');
-  });
-
-  const soltar = () => controller.setHabilitadoMantenido(false);
-  btnMantener?.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    controller.setHabilitadoMantenido(true);
-  });
-  btnMantener?.addEventListener('pointerup', soltar);
-  btnMantener?.addEventListener('pointercancel', soltar);
-  btnMantener?.addEventListener('pointerleave', soltar);
+  btnStop?.addEventListener('click', () => controller.disarmAndStop('Botón DETENER'));
 
   panel?.querySelectorAll('[data-mec-cmd]')?.forEach((btn) => {
     btn.addEventListener('click', () => controller.triggerMecanismo(btn.dataset.mecCmd));
@@ -98,7 +85,7 @@ export function initGyroPanel({ getVehicleId, canSendReal } = {}) {
   return {
     controller,
     syncPermissions: () => {
-      if (!canSendReal?.()) controller.setHabilitadoMantenido(false);
+      if (!canSendReal?.()) controller.disarmAndStop('Sin permiso');
     },
     destroy: () => {
       salirPantallaCompleta();
