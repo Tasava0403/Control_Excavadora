@@ -247,8 +247,8 @@ export class GyroController {
         this._quietoDesdeMs = nowMs;
       } else if (
         this.sensoresActivos &&
-        nowMs - this._quietoDesdeMs >= this.cfg.QUIETO_REPOSO_MS &&
-        this.estadoActual !== 'DETENER'
+        this.estadoActual !== 'DETENER' &&
+        nowMs - this._quietoDesdeMs >= this.cfg.QUIETO_REPOSO_MS
       ) {
         this._transicionarA('DETENER');
         return;
