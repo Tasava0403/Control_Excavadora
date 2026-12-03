@@ -12,6 +12,9 @@ export class GyroController {
     this.canSendReal = canSendReal || (() => false);
     this.onStateChange = onStateChange;
 
+    this.historialEstados = []; // [{ comando, atMs }]
+    this.ultimoEnvioAtMs = 0;
+
     this.cfg = { ...GYRO_CONFIG };
     this.orientationEngine = new OrientationEngine(this.cfg);
     this.shakeEngine = new ShakeEngine(this.cfg);
@@ -81,6 +84,17 @@ export class GyroController {
     }
   }
 
+  _registrarEstadoEnHistorial(comando, nowMs) {
+    const ventana = this.cfg.VENTANA_HISTORIAL_MS || 650;
+    this.historialEstados.push({ comando, atMs: nowMs });
+    this.historialEstados = this.historialEstados.filter((item) => nowMs - item.atMs <= ventana);
+
+    if (this.historialEstados.length < 3) return false;
+
+    const coincidencias = this.historialEstados.filter((item) => item.comando === comando).length;
+    return coincidencias / this.historialEstados.length >= 0.75;
+  }
+
   async toggleSensores() {
     if (this.sensoresActivos) {
       await this.stopSensores();
@@ -98,6 +112,7 @@ export class GyroController {
       this.estadoActual = null;
       this.ultimoComandoEnviado = null;
       this.candidatoPendiente = null;
+      this.historialEstados = [];
       this.sinDatosDesdeMs = performance.now();
       this._quietoDesdeMs = performance.now();
       this._ultimoAnguloReposo = null;
@@ -129,6 +144,7 @@ export class GyroController {
     });
     this.shakeEngine.reset();
     this.calibradoInicial = true;
+    this.historialEstados = [];
     this._ultimoAnguloReposo = {
       beta: this.ultimaLectura.beta,
       gamma: this.ultimaLectura.gamma,
@@ -145,7 +161,7 @@ export class GyroController {
   async disarmAndStop(motivo = 'STOP') {
     this._limpiarRetornoStop();
     this.candidatoPendiente = null;
-    await this._transicionarA('DETENER');
+    await this._transicionarA('DETENER', { forzarEnvioSiPuede: true, ignorarCooldown: true });
   }
 
   async triggerMecanismo(nombreComando) {
@@ -166,12 +182,11 @@ export class GyroController {
       this.retornoStopTimer = null;
       if (!this.canSendReal()) return;
       this.ultimoComandoEnviado = null;
-      await this._transicionarA('DETENER');
+      await this._transicionarA('DETENER', { forzarEnvioSiPuede: true, ignorarCooldown: true });
     }, this.RETORNO_STOP_MS);
   }
 
   _procesarLectura(lectura, nowMs) {
-    
     this.ultimaLectura = {
       alpha: lectura.orientation.alpha,
       beta: lectura.orientation.beta,
@@ -182,7 +197,6 @@ export class GyroController {
       screenAngle: lectura.screenAngle,
     };
 
-    // Toma la primera lectura válida como neutral automáticamente sin exigir pulsar calibrar
     if (!this.calibradoInicial) {
       this.orientationEngine.calibrar({
         alpha: this.ultimaLectura.alpha,
@@ -220,7 +234,6 @@ export class GyroController {
     }
     this.sinDatosDesdeMs = null;
 
-    // Si el dispositivo queda quieto en una superficie => DETENER (11)
     const curBeta = this.ultimaLectura.beta;
     const curGamma = this.ultimaLectura.gamma;
     if (!this._ultimoAnguloReposo) {
@@ -242,7 +255,6 @@ export class GyroController {
       }
     }
 
-    // Sacudida vertical con frenado
     const sacudida = this.shakeEngine.procesarAceleracionVertical(this.ultimaLectura.ay, nowMs);
     if (sacudida.detectado && sacudida.comando) {
       this._confirmarCandidato(sacudida.comando, nowMs, true);
@@ -250,7 +262,6 @@ export class GyroController {
     }
     if (sacudida.suspendeOrientacion) return;
 
-    // Orientación relativa con prioridad al eje más alejado de 0°
     const orient = this.orientationEngine.evaluar({
       alpha: this.ultimaLectura.alpha,
       beta: this.ultimaLectura.beta,
@@ -265,27 +276,46 @@ export class GyroController {
   }
 
   _confirmarCandidato(comando, nowMs, inmediato = false) {
+    if (comando === this.estadoActual) {
+      this.candidatoPendiente = null;
+      this.candidatoDesdeMs = 0;
+      return;
+    }
+
     if (this.candidatoPendiente !== comando) {
       this.candidatoPendiente = comando;
       this.candidatoDesdeMs = nowMs;
     }
 
     const estableMs = nowMs - this.candidatoDesdeMs;
-    if (inmediato || estableMs >= this.cfg.ESTABILIDAD_MS) {
+    const consensoOk = inmediato || this._registrarEstadoEnHistorial(comando, nowMs);
+
+    if (inmediato || (estableMs >= this.cfg.ESTABILIDAD_MS && consensoOk)) {
+      this.candidatoPendiente = null;
+      this.candidatoDesdeMs = 0;
       this._transicionarA(comando);
     }
   }
 
-  async _transicionarA(nuevoEstado) {
+  async _transicionarA(nuevoEstado, { forzarEnvioSiPuede = false, ignorarCooldown = false } = {}) {
     if (!nuevoEstado) return;
     if (this.estadoActual === nuevoEstado && this.ultimoComandoEnviado === nuevoEstado) {
       return;
     }
 
+    const nowMs = performance.now();
+    const cooldown = this.cfg.COOLDOWN_ENVIO_MS || 700;
+    if (!ignorarCooldown && nowMs - this.ultimoEnvioAtMs < cooldown) {
+      return;
+    }
+
     this.estadoActual = nuevoEstado;
+    this.historialEstados = [{ comando: nuevoEstado, atMs: nowMs }];
     this._emit({ comando: nuevoEstado });
 
-    if (this.sensoresActivos && this.autoEnvioActivo && this.canSendReal()) {
+    if (this.sensoresActivos && this.canSendReal()) {
+      await this._postComando(nuevoEstado);
+    } else if (forzarEnvioSiPuede && this.canSendReal()) {
       await this._postComando(nuevoEstado);
     }
   }
@@ -299,6 +329,7 @@ export class GyroController {
     if (!cmdInfo || !Number.isInteger(cmdInfo.id_comando)) return;
 
     this.ultimoComandoEnviado = nombreComando;
+    this.ultimoEnvioAtMs = performance.now();
     this.enviando = true;
     try {
       await vehicleApi.enviarMovimiento(idVehiculo, cmdInfo.id_comando);
