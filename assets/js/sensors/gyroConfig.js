@@ -8,12 +8,10 @@ export const GYRO_CONFIG = Object.freeze({
   ESTABILIDAD_MS: 600,
   COOLDOWN_ENVIO_MS: 900,
   VENTANA_HISTORIAL_MS: 750,
-  
-  QUIETO_REPOSO_MS: 5000,
-  QUIETO_DELTA_TOL_DEG: 1.5,
 
-  PERDIDA_DATOS_MS: 200,
-  STALE_EVENT_MS: 400,
+  // Más tolerantes: los móviles pueden tener huecos entre eventos
+  PERDIDA_DATOS_MS: 1500,
+  STALE_EVENT_MS: 800,
 
   SACUDIDA_UMBRAL_MS2: 5,
   SACUDIDA_VENTANA_MIN_MS: 100,
