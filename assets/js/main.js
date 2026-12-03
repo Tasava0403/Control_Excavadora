@@ -17,6 +17,7 @@ import { MonitorController } from './monitor/monitorController.js';
 import { mensajeUsuario } from './utils/errors.js';
 import { $, $$ } from './utils/dom.js';
 import { initGesturePanel } from './components/gesturePanel.js';
+import { initGyroPanel } from './components/gyroPanel.js';
 
 let sesionUsuario = null;
 let activeVehicleId = CONFIG.VEHICLE_ID;
@@ -56,7 +57,15 @@ const gesturePanel = initGesturePanel({
   canSendReal: () => Boolean(sesionUsuario) && puedeUsarControl(),
 });
 
-wsHub.subscribe((e) => gesturePanel.onWsEvent(e));
+const gyroPanel = initGyroPanel({
+  getVehicleId: () => activeVehicleId,
+  canSendReal: () => Boolean(sesionUsuario) && puedeUsarControl(),
+});
+
+wsHub.subscribe((e) => {
+  gesturePanel.onWsEvent(e);
+  gyroPanel.onWsEvent(e);
+});
 
 function limpiarFormularioLogin() {
   const form = document.getElementById('form-login-gate');
@@ -94,6 +103,7 @@ initFullscreen($('#btn-fs'));
 
 function sincronizarPermisosControl() {
   const permitido = puedeUsarControl();
+  gyroPanel.syncPermissions();
   joysticks.forEach((joy) => {
     joy?.setDisabled?.(!permitido);
   });

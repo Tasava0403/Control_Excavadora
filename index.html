@@ -115,6 +115,38 @@
       </div>
     </section>
 
+    <div class="gestos-bar w-100">
+      <button type="button" id="btn-giro-toggle" class="btn btn-outline-warning btn-sm" aria-expanded="false" aria-controls="giro-panel">
+        <i class="bi bi-phone me-1" aria-hidden="true"></i> Control por giroscopio
+      </button>
+    </div>
+
+    <section id="giro-panel" class="giro-panel" aria-label="Control por giroscopio a pantalla completa" hidden>
+      <div class="giro-top-hud">
+        <span id="g-orient-cmd" class="gestos-comando-badge">SIN COMANDO</span>
+        <div class="giro-grados">
+          <span>Inclinación avance/atrás: <strong id="g-beta">0°</strong></span>
+          <span>Inclinación lateral: <strong id="g-gamma">0°</strong></span>
+        </div>
+      </div>
+
+      <div class="giro-phone-stage">
+        <div id="giro-phone-model" class="giro-phone-box">
+          <span>0°</span>
+        </div>
+      </div>
+
+      <div class="giro-actions">
+        <button type="button" id="btn-giro-sensores" class="btn btn-primary btn-sm">Encender sensores</button>
+        <button type="button" id="btn-giro-calibrar" class="btn btn-outline-light btn-sm">Calibrar</button>
+        <button type="button" id="btn-giro-mantener" class="btn btn-success btn-sm">Mantener para enviar</button>
+        <button type="button" class="btn btn-outline-info btn-sm" data-mec-cmd="CONTROL_LED">LED</button>
+        <button type="button" class="btn btn-outline-info btn-sm" data-mec-cmd="CONTROL_SONIDO">Sonido</button>
+        <button type="button" id="btn-giro-stop" class="btn btn-danger btn-sm">DETENER</button>
+        <button type="button" id="btn-giro-cerrar" class="btn btn-secondary btn-sm ms-auto">Cerrar</button>
+      </div>
+    </section>
+
     <section class="pad pad--a" aria-labelledby="t-a">
       <h2 id="t-a" class="pad__title">Brazo y pala</h2>
       <div id="joy-a" class="joystick" role="application" tabindex="0" aria-label="Joystick del brazo y la pala: flechas para subir, bajar y girar la pala"></div>

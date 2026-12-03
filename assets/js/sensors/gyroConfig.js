@@ -1,0 +1,20 @@
+export const GYRO_CONFIG = Object.freeze({
+  ZONA_MUERTA_ORUGAS_DEG: 10,
+  ZONA_MUERTA_CABINA_DEG: 15,
+  HISTERESIS_DEG: 3,
+
+  ESTABILIDAD_MS: 250,
+  PERDIDA_DATOS_MS: 200,
+  STALE_EVENT_MS: 400,
+
+  // Sacudida vertical (m/s²) y tiempos
+  SACUDIDA_UMBRAL_MS2: 5,
+  SACUDIDA_VENTANA_MIN_MS: 100,
+  SACUDIDA_VENTANA_MAX_MS: 300,
+  SACUDIDA_BLOQUEO_MS: 800,
+  PULSO_SIMULADO_MS: 500,
+
+  // Suavizado exponencial (0..1, mayor = más respuesta, menor = más filtro)
+  ALPHA_FILTRO_ORIENTACION: 0.35,
+  ALPHA_FILTRO_ACELERACION: 0.4,
+});
