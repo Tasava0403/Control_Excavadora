@@ -171,6 +171,7 @@ export class GyroController {
   }
 
   _procesarLectura(lectura, nowMs) {
+    
     this.ultimaLectura = {
       alpha: lectura.orientation.alpha,
       beta: lectura.orientation.beta,
@@ -255,6 +256,7 @@ export class GyroController {
       beta: this.ultimaLectura.beta,
       gamma: this.ultimaLectura.gamma,
       screenAngle: this.ultimaLectura.screenAngle,
+      comandoPrevio: this.estadoActual,
     });
 
     if (!orient.calibrado || !orient.comando) return;
