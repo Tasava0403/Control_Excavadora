@@ -267,6 +267,14 @@ export class GyroController {
   }
 
   async _transicionarA(nuevoEstado, { forzarEnvioSiPuede = false, ignorarCooldown = false } = {}) {
+    if (nuevoEstado === 'DETENER') {
+      console.log(
+        '[DETENER]',
+        'previo:', this.estadoActual,
+        'dBeta/dGamma:', this.estadoUI.deltaBeta, this.estadoUI.deltaGamma,
+        'origen:', new Error().stack.split('\n').slice(2, 5).join(' | ')
+      );
+    }
     if (!nuevoEstado) return;
     if (this.estadoActual === nuevoEstado && this.ultimoComandoEnviado === nuevoEstado) {
       return;

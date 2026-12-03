@@ -48,45 +48,24 @@ export class OrientationEngine {
   }
 
   _clasificarAngulo(angulo, cmdNeg45, cmdPos45, cmdNeg90, cmdPos90, cmdPrevio = null) {
-    const cero = this.cfg.NEUTRO_CERO_DEG;
-    const min45 = this.cfg.TRANSICION_45_MIN_DEG;
-    const max45 = this.cfg.TRANSICION_45_MAX_DEG;
-    const lim90 = this.cfg.LIMITE_EXTREMO_DEG;
-    const hist = this.cfg.HISTERESIS_DEG;
+    if (angulo === 0) return 'DETENER';
 
+    const { NEUTRO_CERO_DEG: cero, TRANSICION_45_MIN_DEG: min45,
+            TRANSICION_45_MAX_DEG: max45, HISTERESIS_DEG: hist } = this.cfg;
+
+    const [cmd45, cmd90] = angulo < 0 ? [cmdNeg45, cmdNeg90] : [cmdPos45, cmdPos90];
+    const prev45 = cmdPrevio === cmd45;
+    const prev90 = cmdPrevio === cmd90;
     const absA = Math.abs(angulo);
 
-    // Si el comando previo ya era este mismo movimiento, exigimos un margen extra para soltarlo
-    const esPrevioNeg45 = cmdPrevio === cmdNeg45;
-    const esPrevioPos45 = cmdPrevio === cmdPos45;
-    const esPrevioNeg90 = cmdPrevio === cmdNeg90;
-    const esPrevioPos90 = cmdPrevio === cmdPos90;
+    const inf45 = prev45 ? Math.max(1, cero - hist) : cero;
+    const sup45 = prev45 ? min45 + hist : min45;
+    const inf90 = prev90 ? Math.max(1, max45 - hist) : max45;
 
-    if (angulo < 0) {
-      const limiteInferiorNeg45 = esPrevioNeg45 ? Math.max(1, cero - hist) : cero;
-      const limiteSuperiorNeg45 = esPrevioNeg45 ? min45 + hist : min45;
-      const limiteInferiorNeg90 = esPrevioNeg90 ? Math.max(1, max45 - hist) : max45;
-
-      if (absA < limiteInferiorNeg45) return 'DETENER';
-      if (absA < limiteSuperiorNeg45) return cmdNeg45;
-      if (absA <= max45 && !esPrevioNeg90) return 'DETENER';
-      if (absA >= limiteInferiorNeg90 && absA <= lim90) return cmdNeg90;
-      return 'DETENER';
-    }
-
-    if (angulo > 0) {
-      const limiteInferiorPos45 = esPrevioPos45 ? Math.max(1, cero - hist) : cero;
-      const limiteSuperiorPos45 = esPrevioPos45 ? min45 + hist : min45;
-      const limiteInferiorPos90 = esPrevioPos90 ? Math.max(1, max45 - hist) : max45;
-
-      if (absA < limiteInferiorPos45) return 'DETENER';
-      if (absA < limiteSuperiorPos45) return cmdPos45;
-      if (absA <= max45 && !esPrevioPos90) return 'DETENER';
-      if (absA >= limiteInferiorPos90 && absA <= lim90) return cmdPos90;
-      return 'DETENER';
-    }
-
-    return 'DETENER';
+    if (absA < inf45) return 'DETENER';
+    if (absA < sup45) return cmd45;
+    if (absA < inf90) return 'DETENER';
+    return cmd90; // sin tope superior: pasarse de 90° mantiene el comando extremo
   }
 
   evaluar({ alpha, beta, gamma, screenAngle = 0, comandoPrevio = null }) {

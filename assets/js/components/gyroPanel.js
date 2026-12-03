@@ -31,6 +31,23 @@ export function initGyroPanel({ getVehicleId, canSendReal } = {}) {
     }
   };
 
+  // Bloquea la pantalla en vertical para que los ejes beta/gamma no cambien de referencia
+  const bloquearVertical = async () => {
+    try {
+      await screen.orientation?.lock?.('portrait');
+    } catch {
+      /* no soportado o requiere pantalla completa */
+    }
+  };
+
+  const desbloquearOrientacion = () => {
+    try {
+      screen.orientation?.unlock?.();
+    } catch {
+      /* ignora */
+    }
+  };
+
   const controller = new GyroController({
     getVehicleId,
     canSendReal,
@@ -59,6 +76,7 @@ export function initGyroPanel({ getVehicleId, canSendReal } = {}) {
     if (controller.sensoresActivos) {
       await controller.stopSensores();
     }
+    desbloquearOrientacion();
     await salirPantallaCompleta();
   };
 
@@ -68,6 +86,7 @@ export function initGyroPanel({ getVehicleId, canSendReal } = {}) {
     panel.classList.add('is-fullscreen-overlay');
     toggleBtn.setAttribute('aria-expanded', 'true');
     await abrirPantallaCompleta();
+    await bloquearVertical();
     if (!controller.sensoresActivos) {
       await controller.startSensores();
     }
@@ -84,10 +103,13 @@ export function initGyroPanel({ getVehicleId, canSendReal } = {}) {
 
   return {
     controller,
+    // main.js llama a este método en cada evento del WebSocket
+    onWsEvent: () => {},
     syncPermissions: () => {
       if (!canSendReal?.()) controller.disarmAndStop('Sin permiso');
     },
     destroy: () => {
+      desbloquearOrientacion();
       salirPantallaCompleta();
       controller.destroy();
     },

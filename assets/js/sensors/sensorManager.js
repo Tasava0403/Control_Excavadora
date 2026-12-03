@@ -12,6 +12,10 @@ export class SensorManager {
     this.active = false;
     this.lastEventAtMs = 0;
 
+    // Hasta recibir la primera lectura real de orientación no se emite nada,
+    // para no calibrar el neutro con valores iniciales en 0.
+    this.hasOrientation = false;
+
     this.orientation = { alpha: 0, beta: 0, gamma: 0 };
     this.accelWorld = { x: 0, y: 0, z: 0 }; // y = componente vertical estimada (m/s²)
     this.gravityEst = { x: 0, y: 0, z: GRAVEDAD_MS2 };
@@ -65,6 +69,7 @@ export class SensorManager {
     }
 
     this.active = true;
+    this.hasOrientation = false;
     this.lastEventAtMs = performance.now();
 
     if (this.hasOrientationSupport()) {
@@ -78,6 +83,7 @@ export class SensorManager {
 
   stop() {
     this.active = false;
+    this.hasOrientation = false;
     window.removeEventListener('deviceorientation', this._handleOrientation);
     window.removeEventListener('devicemotion', this._handleMotion);
   }
@@ -94,11 +100,17 @@ export class SensorManager {
     const betaRaw = typeof ev.beta === 'number' ? ev.beta : this.orientation.beta;
     const gammaRaw = typeof ev.gamma === 'number' ? ev.gamma : this.orientation.gamma;
 
-    this.orientation = {
-      alpha: alphaNorm,
-      beta: this.orientation.beta + (betaRaw - this.orientation.beta) * f,
-      gamma: this.orientation.gamma + (gammaRaw - this.orientation.gamma) * f,
-    };
+    if (!this.hasOrientation) {
+      // Primera muestra real: siembra el filtro para evitar arrastrar desde 0
+      this.orientation = { alpha: alphaNorm, beta: betaRaw, gamma: gammaRaw };
+      this.hasOrientation = true;
+    } else {
+      this.orientation = {
+        alpha: alphaNorm,
+        beta: this.orientation.beta + (betaRaw - this.orientation.beta) * f,
+        gamma: this.orientation.gamma + (gammaRaw - this.orientation.gamma) * f,
+      };
+    }
 
     this._emit(nowMs);
   }
@@ -151,6 +163,9 @@ export class SensorManager {
   }
 
   _emit(nowMs) {
+    // Sin orientación real todavía: no emitir (evita calibrar con ceros)
+    if (!this.hasOrientation) return;
+
     this.onReading?.({
       nowMs,
       lastEventAtMs: this.lastEventAtMs,
